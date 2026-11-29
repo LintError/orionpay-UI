@@ -137,11 +137,29 @@ export default function StellarWallet() {
     }
   };
 
-  // Copy to clipboard
-  const copyToClipboard = (text: string, type: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(type);
-    setTimeout(() => setCopied(''), 2000);
+  // A secret controls the account. Explicit approval is required separately
+  // for revealing it on screen and copying it to the clipboard.
+  const confirmSecretDisclosure = (action: 'reveal' | 'copy') =>
+    window.confirm(`The secret key controls this account. Never share or store it. ${action === 'reveal' ? 'Reveal' : 'Copy'} it now?`);
+
+  const toggleSecretVisibility = () => {
+    if (showSecret || confirmSecretDisclosure('reveal')) {
+      setShowSecret(!showSecret);
+    }
+  };
+
+  // Copy only after confirmation. Do not log or toast the secret.
+  const copyToClipboard = async (text: string, type: string) => {
+    if (type === 'secret' && !confirmSecretDisclosure('copy')) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(type);
+      setTimeout(() => setCopied(''), 2000);
+    } catch {
+      toast.error('Could not copy to clipboard');
+    }
   };
 
   const xlmBalance = balances.find(b => b.asset === 'XLM')?.balance || 0;
@@ -196,7 +214,7 @@ export default function StellarWallet() {
                 <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Secret Key</span>
                 <div className="flex items-center gap-2">
                   <button 
-                    onClick={() => setShowSecret(!showSecret)}
+                    onClick={toggleSecretVisibility}
                     className="text-gray-500 hover:text-gray-600"
                   >
                     <AlertCircle className="w-4 h-4" />
@@ -210,7 +228,10 @@ export default function StellarWallet() {
                 </div>
               </div>
               <p className="text-xs font-mono break-all">
-                {showSecret ? secretKey : '•'.repeat(56)}
+                {showSecret ? secretKey : '•••• •••• •••• ••••'}
+              </p>
+              <p className="mt-2 text-xs text-red-700 dark:text-red-300">
+                This key controls your account. Never share it. Never store it.
               </p>
             </div>
 
