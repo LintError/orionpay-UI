@@ -1,7 +1,7 @@
-import { test, describe, beforeEach, afterEach } from 'vitest';
+import { test, describe, beforeEach, afterEach, vi } from 'vitest';
 import assert from 'node:assert';
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
-import { BASE_FEE_STROOPS, createStellarAccount, getSuggestedFee, sendXLM, submitTransaction } from '@/src/utils/stellar';
+import { BASE_FEE_STROOPS, createStellarAccount, fundTestnetAccount, getSuggestedFee, isTestnetFundingEnabled, sendXLM, submitTransaction } from '@/src/utils/stellar';
 
 interface CapturedRequest {
   url: string;
@@ -315,5 +315,43 @@ describe('sendXLM', () => {
     assert.strictEqual(destinationId, destination);
     // `amount` is normalized to 7 decimal places (e.g. "2.5000000").
     assert.strictEqual(Number(payment.amount), 2.5);
+  });
+});
+describe('Friendbot testnet funding guard', () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    globalThis.fetch = originalFetch;
+  });
+
+  test('requires an explicit testnet network identifier', () => {
+    assert.strictEqual(isTestnetFundingEnabled('testnet'), true);
+    for (const value of ['mainnet', 'public', 'TESTNET', '', undefined]) {
+      // Undefined is rejected unless explicitly configured in the environment.
+      if (value === undefined) {
+        vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', '');
+      }
+      assert.strictEqual(isTestnetFundingEnabled(value), false);
+    }
+  });
+
+  test('never calls Friendbot when the configured network is not testnet', async () => {
+    vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'mainnet');
+    const fetchMock = vi.fn(async () => createMockResponse({}));
+    globalThis.fetch = fetchMock as typeof fetch;
+    await assert.rejects(fundTestnetAccount('GTESTPUBLICADDRESS'), /requires NEXT_PUBLIC_STELLAR_NETWORK=testnet/);
+    assert.strictEqual(fetchMock.mock.calls.length, 0);
+  });
+
+  test('uses Friendbot when explicit testnet mode is enabled', async () => {
+    vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'testnet');
+    let requestedUrl = '';
+    globalThis.fetch = (async (url: any) => {
+      requestedUrl = String(url);
+      return createMockResponse({ status: 'funded' });
+    }) as typeof fetch;
+    const result = await fundTestnetAccount('GTESTPUBLICADDRESS');
+    assert.deepStrictEqual(result, { status: 'funded' });
+    assert.ok(requestedUrl.startsWith('https://friendbot.stellar.org?addr='));
   });
 });
