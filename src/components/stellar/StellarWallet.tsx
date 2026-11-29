@@ -5,7 +5,8 @@ import { Wallet, Send, RefreshCw, Copy, Check, AlertCircle } from 'lucide-react'
 import { 
   createStellarAccount, 
   getAccountBalance, 
-  fundTestnetAccount, 
+  fundTestnetAccount,
+  isTestnetFundingEnabled,
   sendXLM,
   getTransactionHistory,
   TransactionHistoryEntry
@@ -47,9 +48,13 @@ export default function StellarWallet() {
       setSecretKey(account.secretKey);
       toast.success('New Stellar account created!');
       
-      // Fund testnet account
-      await fundTestnetAccount(account.publicKey);
-      toast.success('Testnet XLM added to your account!');
+      // Friendbot is testnet-only; do not attempt funding on other deployments.
+      if (isTestnetFundingEnabled()) {
+        await fundTestnetAccount(account.publicKey);
+        toast.success('Testnet XLM added to your account!');
+      } else {
+        toast('Auto-funding is disabled. Friendbot is testnet-only; fund this account through an appropriate network faucet or XLM transfer.');
+      }
       
       // Load balances. A refresh failure surfaces its own toast, so it must not
       // turn a successful account creation into a "Failed to create account".
