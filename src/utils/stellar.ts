@@ -47,8 +47,16 @@ export const getAccountBalance = async (publicKey: string) => {
   }
 };
 
-// Fund testnet account (only works on testnet)
+// Only explicit testnet configuration enables Friendbot. It must never be
+// called accidentally from a deployment configured for another network.
+export const isTestnetFundingEnabled = (network: string | undefined = process.env.NEXT_PUBLIC_STELLAR_NETWORK) =>
+  network === 'testnet';
+
+// Fund testnet account (only works on testnet).
 export const fundTestnetAccount = async (publicKey: string) => {
+  if (!isTestnetFundingEnabled()) {
+    throw new Error('Friendbot funding requires NEXT_PUBLIC_STELLAR_NETWORK=testnet');
+  }
   try {
     return await fetchJson(`${FRIENDBOT_URL}?addr=${publicKey}`);
   } catch (error) {
