@@ -44,11 +44,11 @@ src/
 All issues related to Stellar blockchain integration start in the `src/utils/stellar.ts` and `src/components/stellar/StellarWallet.tsx` files.
 
 ### Current Stellar Features Implemented
-- ✅ Create Stellar accounts
-- ✅ Fund testnet accounts via Friendbot
-- ✅ Check account balances
-- ✅ Send XLM payments
-- ✅ View transaction history
+- [x] Create Stellar accounts
+- [x] Fund testnet accounts via Friendbot
+- [x] Check account balances
+- [x] Send XLM payments
+- [x] View transaction history
 
 ## Testing
 Tests run with [Vitest](https://vitest.dev/) and live next to the code they cover (e.g. `src/utils/stellar.test.ts`):
