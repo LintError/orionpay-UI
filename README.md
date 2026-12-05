@@ -29,7 +29,7 @@ OrionPay is a comprehensive payment platform built on the Stellar network, featu
 - Batch payments
 
 ### 🎙️ Voice Commands
-- Voice‑initiated payments
+- Voice-initiated payments
 - Natural language transactions
 - AI intent detection
 
