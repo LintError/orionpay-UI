@@ -12,15 +12,38 @@ export const HORIZON_URL = 'https://horizon-testnet.stellar.org';
 const FRIENDBOT_URL = 'https://friendbot.stellar.org';
 const networkPassphrase = Networks.TESTNET;
 
+export const STELLAR_REQUEST_TIMEOUT_MS = 10_000;
+
 const fetchJson = async (url: string, init?: RequestInit) => {
-  const response = await fetch(url, init);
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Stellar request failed (${response.status}): ${errorText}`);
+  const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  if (init?.signal?.aborted) {
+    controller.abort();
+  } else {
+    init?.signal?.addEventListener('abort', abortFromCaller, { once: true });
   }
+  const timeout = setTimeout(() => controller.abort(), STELLAR_REQUEST_TIMEOUT_MS);
 
-  return response.json();
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    if (!response.ok) {
+      // Do not surface an untrusted server response body: it may contain
+      // credentials, request data, or other sensitive diagnostics.
+      throw new Error(`Stellar request failed (HTTP ${response.status})`);
+    }
+    return await response.json();
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('Stellar request timed out or was cancelled');
+    }
+    if (error instanceof Error && error.message.startsWith('Stellar request failed (HTTP ')) {
+      throw error;
+    }
+    throw new Error('Stellar network request failed');
+  } finally {
+    clearTimeout(timeout);
+    init?.signal?.removeEventListener('abort', abortFromCaller);
+  }
 };
 
 // Create a new Stellar keypair

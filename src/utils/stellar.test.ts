@@ -1,7 +1,7 @@
-import { test, describe, beforeEach, afterEach } from 'vitest';
+import { test, describe, beforeEach, afterEach, vi, expect } from 'vitest';
 import assert from 'node:assert';
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
-import { BASE_FEE_STROOPS, createStellarAccount, getSuggestedFee, sendXLM, submitTransaction } from '@/src/utils/stellar';
+import { BASE_FEE_STROOPS, STELLAR_REQUEST_TIMEOUT_MS, createStellarAccount, getAccountBalance, getSuggestedFee, sendXLM, submitTransaction } from '@/src/utils/stellar';
 
 interface CapturedRequest {
   url: string;
@@ -315,5 +315,46 @@ describe('sendXLM', () => {
     assert.strictEqual(destinationId, destination);
     // `amount` is normalized to 7 decimal places (e.g. "2.5000000").
     assert.strictEqual(Number(payment.amount), 2.5);
+  });
+});
+describe('bounded and privacy-safe Stellar HTTP requests', () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    globalThis.fetch = originalFetch;
+  });
+
+  test('aborts an unresponsive Horizon request and returns a stable message', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let wasAborted = false;
+    globalThis.fetch = vi.fn((_url, init) => new Promise<Response>((_resolve, reject) => {
+      const signal = (init as RequestInit).signal;
+      signal?.addEventListener('abort', () => {
+        wasAborted = true;
+        reject(new DOMException('AbortError', 'AbortError'));
+      }, { once: true });
+    })) as typeof fetch;
+
+    const result = getAccountBalance('SYNTHETIC_PUBLIC_ID').catch((error: Error) => error);
+    await vi.advanceTimersByTimeAsync(STELLAR_REQUEST_TIMEOUT_MS);
+    expect(wasAborted).toBe(true);
+    expect((await result).message).toBe('Stellar request timed out or was cancelled');
+  });
+
+  test('does not read or expose downstream error response bodies', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const text = vi.fn(async () => 'SYNTHETIC_PRIVATE_SECRET');
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 502,
+      text,
+    } as unknown as Response)) as typeof fetch;
+
+    await expect(getAccountBalance('SYNTHETIC_PUBLIC_ID'))
+      .rejects.toThrow('Stellar request failed (HTTP 502)');
+    expect(text).not.toHaveBeenCalled();
   });
 });
