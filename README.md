@@ -103,7 +103,15 @@ Our Stellar implementation includes:
 - Transaction history retrieval
 - Secure key management
 
-All Stellar operations connect to the Stellar testnet for safe development and demonstration. Visit our [Stellar documentation](https://developers.stellar.org/) to learn more about the Stellar network.
+All Stellar operations connect to the Stellar testnet for safe development and demonstration.
+
+Automatic Friendbot funding is **opt-in**, and only runs when `NEXT_PUBLIC_STELLAR_NETWORK=testnet` is explicitly configured. For example:
+
+```bash
+NEXT_PUBLIC_STELLAR_NETWORK=testnet npm run dev
+```
+
+If the variable is absent or specifies a different network, new accounts are not sent to Friendbot. This toggle does **not** change the configured Stellar network passphrase or Horizon endpoint; this demo still uses testnet for transactions. Do not treat it as mainnet support. Visit our [Stellar documentation](https://developers.stellar.org/) to learn more about the Stellar network.
 
 ---
 
