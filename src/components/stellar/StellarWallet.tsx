@@ -246,12 +246,14 @@ export default function StellarWallet() {
             </h3>
             <div className="space-y-3">
               <Input
+                label="Destination"
                 placeholder="Destination Public Key"
                 value={sendForm.destination}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSendForm({...sendForm, destination: e.target.value})}
               />
               <Input
                 type="number"
+                label="Amount"
                 placeholder="Amount (XLM)"
                 value={sendForm.amount}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSendForm({...sendForm, amount: e.target.value})}
